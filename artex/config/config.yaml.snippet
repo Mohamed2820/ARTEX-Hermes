@@ -1,0 +1,36 @@
+# ============================================================
+# ARTEX-Hermes — مقتطف يُدمج في ~/.hermes/config.yaml
+# المخ: موديلات مجانية فقط. Cloudflare Workers AI أساسي + Groq احتياطي.
+# لا يوجد أي مزود مدفوع ولا كارت.
+# ============================================================
+
+providers:
+  # Cloudflare Workers AI — نفس المزود المجرّب في ARTEX-Mobile (ريمو)
+  cloudflare:
+    api: https://api.cloudflare.com/client/v4/accounts/PUT_CF_ACCOUNT_ID/ai/v1
+    key_env: CF_API_TOKEN
+    discover_models: false
+    models:
+      - "@cf/meta/llama-3.3-70b-instruct-fp8-fast"   # المجرّب فعلاً في ريمو
+      - "@cf/meta/llama-3.2-11b-vision-instruct"     # رؤية (صور) — مجرّب في ريمو
+
+  # Groq — الطبقة المجانية، احتياطي عند انتهاء حصة Cloudflare اليومية
+  groq-free:
+    api: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+    discover_models: false
+    models:
+      - llama-3.3-70b-versatile   # يتأكد بـ hermes fallback check --live
+
+model:
+  default:
+    provider: cloudflare
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+# سلسلة الاحتياط الأصلية في Hermes: لو Cloudflare وقف (حصة/خطأ) يتحول تلقائيًا
+fallback_providers:
+  - provider: groq-free
+    model: llama-3.3-70b-versatile
+
+# إضافات Qwen وغيره تُضاف هنا كعنصر providers + سطر في fallback_providers
+# عندما يتأكد مفتاحه (مفتاح Qwen لسه غير مؤكد من مشروع ARTEX-Mobile).

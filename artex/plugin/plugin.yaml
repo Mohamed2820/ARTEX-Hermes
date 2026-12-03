@@ -1,0 +1,18 @@
+name: artex-bridge
+version: 0.1.0
+description: "جسر ARTEX: حالة مركزية على Supabase، تسليم مهام بين الأجهزة (موبايل/Codespaces)، ونقاط استكمال — فوق Hermes."
+author: "Mohamed2820"
+provides_tools:
+  - artex_state_save
+  - artex_state_load
+  - artex_task_submit
+  - artex_task_list
+provides_hooks:
+  - on_session_end
+requires_env:
+  - name: SUPABASE_URL
+    description: "رابط مشروع Supabase (artex-mobile)"
+    url: "https://supabase.com/dashboard"
+  - name: SUPABASE_SERVICE_ROLE_KEY
+    description: "مفتاح service_role — سري، لا يدخل أي متصفح"
+    secret: true

@@ -1,0 +1,55 @@
+name: artex-ci
+on:
+  push:
+    branches: [feat/**]
+    paths: ['artex/**', '.github/workflows/artex-ci.yml', 'ARTEX.md']
+  pull_request:
+    paths: ['artex/**', '.github/workflows/artex-ci.yml', 'ARTEX.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python syntax check (plugin)
+        run: python3 -m compileall -q artex/plugin && echo "plugin compiles"
+
+      - name: plugin.yaml parses and declares the registered tools
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          try:
+              import yaml
+          except ImportError:
+              sys.exit("pyyaml missing")
+          manifest = yaml.safe_load(open("artex/plugin/plugin.yaml"))
+          assert manifest["name"] == "artex-bridge", manifest["name"]
+          declared = set(manifest["provides_tools"])
+          init_src = open("artex/plugin/__init__.py").read()
+          registered = set(re.findall(r'register_tool\(name="([^"]+)"', init_src))
+          assert declared == registered, f"declared={declared} registered={registered}"
+          print("manifest matches registered tools:", sorted(declared))
+          PY
+
+      - name: Shell scripts syntax
+        run: |
+          bash -n artex/scripts/codespaces-boot.sh
+          bash -n artex/scripts/termux-setup.sh
+          echo "scripts parse"
+
+      - name: SQL migration sanity
+        run: |
+          grep -q "create table if not exists public.hb_state" artex/supabase/migrations/0100_hermes_bridge.sql
+          grep -q "hb_claim_task" artex/supabase/migrations/0100_hermes_bridge.sql
+          ! grep -qi "service_role_key *=" artex/supabase/migrations/0100_hermes_bridge.sql
+          echo "migration present, no embedded secrets"
+
+      - name: No secrets committed under artex/
+        run: |
+          ! grep -rInE "(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|[0-9]{8,10}:[A-Za-z0-9_-]{35})" artex/ ARTEX.md
+          echo "no secret-shaped strings"
