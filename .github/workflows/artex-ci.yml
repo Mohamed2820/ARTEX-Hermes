@@ -45,12 +45,15 @@ jobs:
           bash -n artex/scripts/termux-setup.sh
           echo "scripts parse"
 
-      - name: SQL migration sanity
+      - name: SQL migration parses with real Postgres grammar
         run: |
-          grep -q "create table if not exists public.hb_state" artex/supabase/migrations/0100_hermes_bridge.sql
-          grep -q "hb_claim_task" artex/supabase/migrations/0100_hermes_bridge.sql
-          ! grep -qi "service_role_key *=" artex/supabase/migrations/0100_hermes_bridge.sql
-          echo "migration present, no embedded secrets"
+          python3 -m pip install --quiet pglast
+          python3 - <<'PY'
+          import pglast
+          stmts = pglast.parse_sql(open("artex/supabase/migrations/0100_hermes_bridge.sql").read())
+          assert len(stmts) >= 10, len(stmts)
+          print("SQL OK:", len(stmts), "statements")
+          PY
 
       - name: No secrets committed under artex/
         run: |

@@ -1,8 +1,10 @@
 -- ============================================================
 -- ARTEX-Hermes bridge — جداول الحالة المركزية وتسليم المهام
 -- تُنفَّذ في مشروع Supabase الموجود (artex-mobile) بعد migrations ريمو.
--- النمط مأخوذ من migrations ريمو: الجداول مقفولة بـRLS، والوصول عبر
--- service_role فقط (يتخطى RLS). لا يوجد أي وصول من متصفح.
+-- نفس عقد ريمو: دوال SECURITY DEFINER متاحة لـ service_role فقط،
+-- استلام ذري FOR UPDATE SKIP LOCKED، ومهلة lease ترجّع المهمة للطابور
+-- لو الجهاز وقف في النص (سيناريو توقف Codespaces).
+-- لا يوجد أي وصول من متصفح.
 -- ============================================================
 
 create table if not exists public.hb_state (
@@ -18,6 +20,9 @@ create table if not exists public.hb_tasks (
   status text not null default 'pending'
     check (status in ('pending','claimed','done','failed')),
   claimed_by text,
+  lease_expires_at timestamptz,
+  attempts int not null default 0,
+  max_attempts int not null default 3,
   result jsonb,
   checkpoint jsonb,
   created_at timestamptz not null default now(),
@@ -42,50 +47,65 @@ revoke all on public.hb_state from anon, authenticated;
 revoke all on public.hb_tasks from anon, authenticated;
 revoke all on public.hb_checkpoints from anon, authenticated;
 
--- استلام مهمة واحدة ذريًا (FOR UPDATE SKIP LOCKED) — نمط claim_task بتاع ريمو
-create or replace function public.hb_claim_task(agent_id text)
-returns public.hb_tasks
+-- استلام مهمة واحدة ذريًا: pending، أو claimed انتهت مهلتها (جهاز مات)
+-- ولسه عندها محاولات. نمط claim_task بتاع ريمو.
+create or replace function public.hb_claim_task(p_agent_id text, p_lease_seconds int default 300)
+returns setof public.hb_tasks
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
-  t public.hb_tasks;
+  v_task public.hb_tasks;
 begin
-  update public.hb_tasks
-     set status = 'claimed', claimed_by = agent_id, updated_at = now()
-   where id = (
-     select id from public.hb_tasks
-      where status = 'pending'
-      order by created_at
-      for update skip locked
-      limit 1
-   )
-  returning * into t;
-  return t;
+  select t.* into v_task
+    from public.hb_tasks t
+   where (t.status = 'pending'
+          or (t.status = 'claimed'
+              and t.lease_expires_at < now()
+              and t.attempts < t.max_attempts))
+   order by t.created_at
+   for update skip locked
+   limit 1;
+
+  if v_task.id is null then
+    return;
+  end if;
+
+  update public.hb_tasks t
+     set status = 'claimed',
+         claimed_by = p_agent_id,
+         lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+         attempts = t.attempts + 1,
+         updated_at = now()
+   where t.id = v_task.id
+  returning * into v_task;
+
+  return next v_task;
 end;
 $$;
 
-create or replace function public.hb_complete_task(task_id uuid, new_status text, new_result jsonb default null, new_checkpoint jsonb default null)
+create or replace function public.hb_complete_task(p_task_id uuid, p_status text, p_result jsonb default null, p_checkpoint jsonb default null)
 returns void
 language plpgsql
 security definer
 set search_path = public
 as $$
 begin
-  if new_status not in ('done','failed') then
-    raise exception 'invalid status %', new_status;
+  if p_status not in ('done','failed') then
+    raise exception 'invalid status %', p_status;
   end if;
   update public.hb_tasks
-     set status = new_status,
-         result = coalesce(new_result, result),
-         checkpoint = coalesce(new_checkpoint, checkpoint),
+     set status = p_status,
+         result = coalesce(p_result, result),
+         checkpoint = coalesce(p_checkpoint, checkpoint),
+         lease_expires_at = null,
          updated_at = now()
-   where id = task_id and status = 'claimed';
+   where id = p_task_id and status = 'claimed';
 end;
 $$;
 
-revoke all on function public.hb_claim_task(text) from public, anon, authenticated;
+revoke all on function public.hb_claim_task(text, int) from public, anon, authenticated;
 revoke all on function public.hb_complete_task(uuid, text, jsonb, jsonb) from public, anon, authenticated;
-grant execute on function public.hb_claim_task(text) to service_role;
+grant execute on function public.hb_claim_task(text, int) to service_role;
 grant execute on function public.hb_complete_task(uuid, text, jsonb, jsonb) to service_role;
