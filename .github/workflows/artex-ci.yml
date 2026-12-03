@@ -19,6 +19,9 @@ jobs:
       - name: Python syntax check (plugin)
         run: python3 -m compileall -q artex/plugin && echo "plugin compiles"
 
+      - name: Plugin registration harness
+        run: python3 artex/tests/harness_test.py
+
       - name: plugin.yaml parses and declares the registered tools
         run: |
           python3 - <<'PY'
