@@ -27,7 +27,8 @@ case "${1:-install}" in start) start; exit;; stop) stop; exit;; status) status; 
 # ---- 1. checks
 [ "$(uname -m)" = "aarch64" ] || { echo "STOP: needs aarch64 (this is $(uname -m))"; exit 1; }
 [ -d "$PREFIX" ] && [ "$PREFIX" = "/data/data/com.termux/files/usr" ] || { echo "STOP: use the standard Termux app (prefix mismatch)"; exit 1; }
-FREE_MB=$(df -Pm "$HOME" | awk 'NR==2{print $4}')
+# df: POSIX flags only; Termux toybox df has no -m
+FREE_MB=$(df -Pk "$HOME" | awk 'NR==2{print int($4/1024)}')
 RAM_MB=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)
 echo "free storage: ${FREE_MB} MB (need ~1500), total RAM: ${RAM_MB} MB (gateway uses ~400-500 MB)"
 [ "$FREE_MB" -ge 1500 ] || { echo "STOP: free at least 1.5 GB of storage"; exit 1; }
