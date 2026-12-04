@@ -40,6 +40,7 @@ curl -fsSL "$BASE/key.asc" -o "$PREFIX/etc/apt/keyrings/hermes-agent.asc"
 GOT=$(gpg --show-keys --with-colons --fingerprint "$PREFIX/etc/apt/keyrings/hermes-agent.asc" | awk -F: '/^fpr/{print $10; exit}')
 [ "$GOT" = "$FPR" ] || { echo "STOP: key fingerprint mismatch ($GOT). Not continuing."; exit 1; }
 echo "key fingerprint OK"
+mkdir -p "$PREFIX/etc/apt/sources.list.d"
 printf '%s\n' "deb [signed-by=$PREFIX/etc/apt/keyrings/hermes-agent.asc] $BASE hermes-canary main" > "$PREFIX/etc/apt/sources.list.d/hermes-agent.list"
 pkg update -y
 pkg install -y hermes-agent
