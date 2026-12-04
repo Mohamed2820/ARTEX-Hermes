@@ -12,6 +12,17 @@ BASE="https://hermes-assets.nousresearch.com/releases/termux/canary"
 FPR="C572B5FDD1A29CCFA9A912B6840B0848E139156D"
 CF_ACCOUNT_ID="5486c9ead3d11f9fabd50921bc05a67d"   # not a secret
 
+ensure_telegram_sdk() {
+  # The gateway's lazy installer pulls pillow-heif (hermes-agent dep), which has no Termux
+  # wheel and fails to build, aborting everything. python-telegram-bot itself is pure-python.
+  local TPY="$PREFIX/lib/hermes-agent/venv/bin/python"; [ -x "$TPY" ] || TPY="$(command -v python3)"
+  "$TPY" -c "import telegram" 2>/dev/null && { echo "python-telegram-bot already installed"; return; }
+  echo "installing python-telegram-bot (pure-python wheels only)..."
+  "$TPY" -m pip --version >/dev/null 2>&1 || "$TPY" -m ensurepip --upgrade
+  "$TPY" -m pip install -q python-telegram-bot
+  "$TPY" -c "import telegram; print('python-telegram-bot OK', telegram.__version__)"
+}
+
 start() {
   mkdir -p "$HH/logs"
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || echo "NOTE: termux-wake-lock missing (install Termux:API app for it)"
@@ -29,6 +40,7 @@ cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"   # persona: Arabic replies
   cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"
   local PYU="$PREFIX/lib/hermes-agent/venv/bin/python"; [ -x "$PYU" ] || PYU="$(command -v python3)"
   "$PYU" "$REPO_DIR/artex/termux/merge_config.py" "$REPO_DIR/artex/config/config.yaml.snippet" "$HH/config.yaml" "$CF_ACCOUNT_ID"
+  ensure_telegram_sdk
   stop >/dev/null 2>&1; start
   echo "updated to $(git -C "$REPO_DIR" rev-parse --short=8 HEAD); language: ar, persona installed"
 }
@@ -55,6 +67,7 @@ printf '%s\n' "deb [signed-by=$PREFIX/etc/apt/keyrings/hermes-agent.asc] $BASE h
 pkg update -y
 pkg install -y hermes-agent
 hermes --version
+ensure_telegram_sdk
 
 # ---- 3. ARTEX plugin + config snippet (sparse clone, only artex/)
 if [ -d "$REPO_DIR/.git" ]; then git -C "$REPO_DIR" pull -q; else
