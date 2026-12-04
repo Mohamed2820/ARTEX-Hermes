@@ -1,9 +1,19 @@
 {
   "name": "ARTEX-Hermes",
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
-  "postCreateCommand": "bash artex/scripts/codespaces-boot.sh --prepare || true",
+  "postCreateCommand": "true",
   "secrets": {
-    "SUPABASE_URL": {}, "SUPABASE_SERVICE_ROLE_KEY": {}, "CF_API_TOKEN": {},
-    "GROQ_API_KEY": {}, "TELEGRAM_BOT_TOKEN": {}, "TELEGRAM_ALLOWED_USERS": {}
-  }
+    "SUPABASE_URL": {},
+    "SUPABASE_SERVICE_ROLE_KEY": {},
+    "CF_API_TOKEN": {},
+    "GROQ_API_KEY": {},
+    "TELEGRAM_BOT_TOKEN": {},
+    "TELEGRAM_ALLOWED_USERS": {}
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
+  "postStartCommand": "nohup bash artex/scripts/codespaces-boot.sh > /tmp/artex-boot.log 2>&1 &"
 }
