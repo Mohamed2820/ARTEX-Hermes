@@ -20,7 +20,7 @@ providers:
     key_env: GROQ_API_KEY
     discover_models: false
     models:
-      - llama-3.3-70b-versatile   # يتأكد بـ hermes fallback check --live
+      - openai/gpt-oss-120b   # يتأكد بـ hermes fallback check --live
 
 model:
   default:
@@ -30,7 +30,7 @@ model:
 # سلسلة الاحتياط الأصلية في Hermes: لو Cloudflare وقف (حصة/خطأ) يتحول تلقائيًا
 fallback_providers:
   - provider: groq-free
-    model: llama-3.3-70b-versatile
+    model: openai/gpt-oss-120b
 
 # إضافات Qwen وغيره تُضاف هنا كعنصر providers + سطر في fallback_providers
 # عندما يتأكد مفتاحه (مفتاح Qwen لسه غير مؤكد من مشروع ARTEX-Mobile).
