@@ -17,9 +17,10 @@ fi
 
 mkdir -p ~/.hermes/plugins/artex-bridge
 cp -r artex/plugin/* ~/.hermes/plugins/artex-bridge/
+cp artex/persona/SOUL.md ~/.hermes/SOUL.md
 
 # config: the Hermes installer seeds a full config.yaml, so merge the ARTEX snippet into it (once)
-if ! grep -q "ARTEX-MERGED" ~/.hermes/config.yaml 2>/dev/null; then
+if true; then  # merge is idempotent; rerun to pick up snippet updates (e.g. display.language)
   PY="$(command -v python3)"
   "$PY" -c 'import yaml' 2>/dev/null || "$PY" -m pip install --user -q pyyaml
   sed "s/5486c9ead3d11f9fabd50921bc05a67d/${CF_ACCOUNT_ID}/g" artex/config/config.yaml.snippet > /tmp/artex-snippet.yaml

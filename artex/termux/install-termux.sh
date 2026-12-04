@@ -22,7 +22,17 @@ start() {
 stop()   { pkill -f "hermes.*gateway run" && echo stopped || echo "not running"; command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true; }
 status() { pgrep -fa "hermes.*gateway run" || echo "not running"; }
 logs()   { tail -n 40 "$HH/logs/gateway.log"; }
-case "${1:-install}" in start) start; exit;; stop) stop; exit;; status) status; exit;; logs) logs; exit;; esac
+update() {
+  git -C "$REPO_DIR" pull -q
+  mkdir -p "$HH/plugins/artex-bridge"; cp -r "$REPO_DIR"/artex/plugin/* "$HH/plugins/artex-bridge/"
+cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"   # persona: Arabic replies
+  cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"
+  local PYU="$PREFIX/lib/hermes-agent/venv/bin/python"; [ -x "$PYU" ] || PYU="$(command -v python3)"
+  "$PYU" "$REPO_DIR/artex/termux/merge_config.py" "$REPO_DIR/artex/config/config.yaml.snippet" "$HH/config.yaml" "$CF_ACCOUNT_ID"
+  stop >/dev/null 2>&1; start
+  echo "updated to $(git -C "$REPO_DIR" rev-parse --short=8 HEAD); language: ar, persona installed"
+}
+case "${1:-install}" in start) start; exit;; stop) stop; exit;; status) status; exit;; logs) logs; exit;; update) update; exit;; esac
 
 # ---- 1. checks
 [ "$(uname -m)" = "aarch64" ] || { echo "STOP: needs aarch64 (this is $(uname -m))"; exit 1; }
@@ -52,6 +62,7 @@ if [ -d "$REPO_DIR/.git" ]; then git -C "$REPO_DIR" pull -q; else
   git -C "$REPO_DIR" sparse-checkout set artex
 fi
 mkdir -p "$HH/plugins/artex-bridge"; cp -r "$REPO_DIR"/artex/plugin/* "$HH/plugins/artex-bridge/"
+cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"   # persona: Arabic replies
 PY="$PREFIX/lib/hermes-agent/venv/bin/python"
 [ -x "$PY" ] || PY="$(command -v python3)"
 "$PY" "$REPO_DIR/artex/termux/merge_config.py" "$REPO_DIR/artex/config/config.yaml.snippet" "$HH/config.yaml" "$CF_ACCOUNT_ID"

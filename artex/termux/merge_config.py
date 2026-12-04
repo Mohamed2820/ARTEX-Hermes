@@ -12,8 +12,6 @@ snip = y.load(io.StringIO(snip_text))
 cfg = y.load(open(cfg_path, encoding="utf-8")) if os.path.exists(cfg_path) else None
 if cfg is None:
     cfg = {}
-if "ARTEX-MERGED" in open(cfg_path, encoding="utf-8").read() if os.path.exists(cfg_path) else False:
-    print("already merged"); sys.exit(0)
 for k, v in snip.items():
     if isinstance(v, dict) and isinstance(cfg.get(k), dict):
         cfg[k].update(v)
@@ -22,4 +20,4 @@ for k, v in snip.items():
 with open(cfg_path, "w", encoding="utf-8") as f:
     f.write("# ARTEX-MERGED\n")
     y.dump(cfg, f)
-print("merged")
+print("merged (idempotent: snippet keys refreshed)")
