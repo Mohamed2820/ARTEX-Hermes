@@ -4,6 +4,8 @@
 # Secrets are typed by you (hidden input) and stored only in ~/.hermes/.env (chmod 600).
 # Usage: bash install-termux.sh          (install + configure + start)
 #        bash install-termux.sh start|stop|status|logs
+#        bash install-termux.sh keys      (add/replace one key, hidden input, then restart)
+#        bash install-termux.sh update    (pull + merge config + restart)
 set -euo pipefail
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 HH="${HERMES_HOME:-$HOME/.hermes}"
@@ -11,6 +13,46 @@ REPO_DIR="$HOME/ARTEX-Hermes"
 BASE="https://hermes-assets.nousresearch.com/releases/termux/canary"
 FPR="C572B5FDD1A29CCFA9A912B6840B0848E139156D"
 CF_ACCOUNT_ID="5486c9ead3d11f9fabd50921bc05a67d"   # not a secret
+
+# Hidden-input prompt: the typed value never reaches the screen or the logs.
+ask() { local n="$1" req="$2" v; read -rsp "$n ${req}: " v; echo >&2; printf '%s' "$v"; }
+
+set_env_line() {   # set_env_line KEY VALUE  -> replace the line in ~/.hermes/.env or append it
+  local k="$1" v="$2" f="$HH/.env"
+  [ -f "$f" ] || return 0
+  if grep -q "^${k}=" "$f"; then
+    grep -v "^${k}=" "$f" > "$f.tmp" || true
+    printf '%s=%s\n' "$k" "$v" >> "$f.tmp"
+    mv "$f.tmp" "$f"
+  else
+    printf '%s=%s\n' "$k" "$v" >> "$f"
+  fi
+  chmod 600 "$f"
+}
+
+ensure_home_channel() {
+  # The DM with the bot IS the home channel. Without it the gateway prints the
+  # "no home channel ... /sethome" notice after every restart.
+  local f="$HH/.env" home=""
+  [ -f "$f" ] || return 0
+  grep -q "^TELEGRAM_HOME_CHANNEL=" "$f" && return 0
+  home=$(grep -m1 '^TELEGRAM_ALLOWED_USERS=' "$f" | cut -d= -f2- | cut -d, -f1 | tr -d '[:space:]')
+  [ -n "$home" ] || home="5327925757"
+  set_env_line TELEGRAM_HOME_CHANNEL "$home"
+  echo "home channel set to $home (kills the /sethome notice)"
+}
+
+keys() {
+  [ -f "$HH/.env" ] || { echo "STOP: run the full install first (no ~/.hermes/.env)"; exit 1; }
+  echo "Enter a new value, or press Enter to keep the current one (nothing is echoed)."
+  local v
+  v=$(ask GEMINI_API_KEY '(Gemini free tier, Enter to keep)'); [ -n "$v" ] && set_env_line GEMINI_API_KEY "$v"
+  v=$(ask GROQ_API_KEY '(Groq, Enter to keep)');             [ -n "$v" ] && set_env_line GROQ_API_KEY "$v"
+  v=$(ask CF_API_TOKEN '(Cloudflare, Enter to keep)');       [ -n "$v" ] && set_env_line CF_API_TOKEN "$v"
+  ensure_home_channel
+  stop >/dev/null 2>&1 || true; start
+  echo "keys updated; bot restarted"
+}
 
 ensure_telegram_sdk() {
   # The gateway's lazy installer rebuilds pillow-heif from source (no Termux wheel) and dies,
@@ -42,15 +84,16 @@ logs()   { tail -n 40 "$HH/logs/gateway.log"; }
 update() {
   git -C "$REPO_DIR" pull -q
   mkdir -p "$HH/plugins/artex-bridge"; cp -r "$REPO_DIR"/artex/plugin/* "$HH/plugins/artex-bridge/"
-cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"   # persona: Arabic replies
-  cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"
+  cp "$REPO_DIR/artex/persona/SOUL.md" "$HH/SOUL.md"   # persona: Arabic replies
   local PYU="$PREFIX/lib/hermes-agent/venv/bin/python"; [ -x "$PYU" ] || PYU="$(command -v python3)"
   "$PYU" "$REPO_DIR/artex/termux/merge_config.py" "$REPO_DIR/artex/config/config.yaml.snippet" "$HH/config.yaml" "$CF_ACCOUNT_ID"
+  ensure_home_channel
   ensure_telegram_sdk
   stop >/dev/null 2>&1; start
   echo "updated to $(git -C "$REPO_DIR" rev-parse --short=8 HEAD); language: ar, persona installed"
+  grep -q '^GEMINI_API_KEY=' "$HH/.env" && echo "fallback: Gemini -> Groq" || echo "fallback: Groq only (add a free Gemini key: bash $0 keys)"
 }
-case "${1:-install}" in start) start; exit;; stop) stop; exit;; status) status; exit;; logs) logs; exit;; update) update; exit;; esac
+case "${1:-install}" in start) start; exit;; stop) stop; exit;; status) status; exit;; logs) logs; exit;; update) update; exit;; keys) keys; exit;; esac
 
 # ---- 1. checks
 [ "$(uname -m)" = "aarch64" ] || { echo "STOP: needs aarch64 (this is $(uname -m))"; exit 1; }
@@ -87,7 +130,6 @@ PY="$PREFIX/lib/hermes-agent/venv/bin/python"
 "$PY" "$REPO_DIR/artex/termux/merge_config.py" "$REPO_DIR/artex/config/config.yaml.snippet" "$HH/config.yaml" "$CF_ACCOUNT_ID"
 
 # ---- 4. secrets (hidden input; nothing is echoed or logged)
-ask() { local n="$1" req="$2" v; read -rsp "$n ${req}: " v; echo >&2; printf '%s' "$v"; }
 umask 077
 {
   echo "ARTEX_HOST=termux"
@@ -95,8 +137,11 @@ umask 077
   echo "SUPABASE_SERVICE_ROLE_KEY=$(ask SUPABASE_SERVICE_ROLE_KEY '')"
   echo "CF_API_TOKEN=$(ask CF_API_TOKEN '(Cloudflare Workers AI)')"
   g=$(ask GROQ_API_KEY '(optional, Enter to skip)'); [ -n "$g" ] && echo "GROQ_API_KEY=$g"
+  m=$(ask GEMINI_API_KEY '(optional free tier, Enter to skip)'); [ -n "$m" ] && echo "GEMINI_API_KEY=$m"
   echo "TELEGRAM_BOT_TOKEN=$(ask TELEGRAM_BOT_TOKEN '(@artex_hermes_mohamed_bot)')"
-  echo "TELEGRAM_ALLOWED_USERS=$(ask TELEGRAM_ALLOWED_USERS '(your numeric Telegram id)')"
+  tu=$(ask TELEGRAM_ALLOWED_USERS '(your numeric Telegram id)')
+  echo "TELEGRAM_ALLOWED_USERS=$tu"
+  echo "TELEGRAM_HOME_CHANNEL=$(echo "$tu" | cut -d, -f1 | tr -d '[:space:]')"
 } > "$HH/.env"
 chmod 600 "$HH/.env"
 echo ".env written ($(wc -l < "$HH/.env") lines)"

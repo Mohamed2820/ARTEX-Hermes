@@ -1,7 +1,9 @@
 # ============================================================
 # ARTEX-Hermes — مقتطف يُدمج في ~/.hermes/config.yaml
-# المخ: موديلات مجانية فقط. Cloudflare Workers AI أساسي + Groq احتياطي.
-# لا يوجد أي مزود مدفوع ولا كارت.
+# المخ: موديلات مجانية فقط، بدون كارت وبدون فاتورة.
+#   أساسي: Cloudflare Workers AI (10K neurons/يوم)
+#   احتياطي 1: Google Gemini free tier (سياق 1M — يستقبل الطلبات الكبيرة)
+#   احتياطي 2: Groq free (سقف 8K توكن للطلب الواحد — آخر حل فقط)
 # ============================================================
 
 providers:
@@ -14,21 +16,39 @@ providers:
       - "@cf/meta/llama-3.3-70b-instruct-fp8-fast"   # المجرّب فعلاً في ريمو
       - "@cf/meta/llama-3.2-11b-vision-instruct"     # رؤية (صور) — مجرّب في ريمو
 
-  # Groq — الطبقة المجانية، احتياطي عند انتهاء حصة Cloudflare اليومية
+  # Google AI Studio (Gemini) — طبقة مجانية بدون كارت، سياق ~1M توكن.
+  # نفس واجهة OpenAI المتوافقة، فبياخد نفس مسار الكود المجرّب.
+  gemini-free:
+    api: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: GEMINI_API_KEY
+    discover_models: false
+    models:
+      - gemini-3.8-flash   # أحدث Flash في الطبقة المجانية
+      - gemini-3.6-flash   # بديل لو الأول مش متاح للمفتاح
+
+  # Groq — الطبقة المجانية، آخر حل. سقفها 8K توكن لكل طلب (TPM) فالطلب الكبير
+  # بيترفض 413 مهما انتظرت؛ context_length هنا بيخلي Hermes يقلّم السياق على
+  # مقاس السقف ده بدل ما يبعت طلب أكبر منه.
   groq-free:
     api: https://api.groq.com/openai/v1
     key_env: GROQ_API_KEY
     discover_models: false
+    context_length: 8000
     models:
-      - openai/gpt-oss-120b   # يتأكد بـ hermes fallback check --live
+      - openai/gpt-oss-120b
 
 model:
   default:
     provider: cloudflare
     model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
-# سلسلة الاحتياط الأصلية في Hermes: لو Cloudflare وقف (حصة/خطأ) يتحول تلقائيًا
+# سلسلة الاحتياط: لو Cloudflare وقف (حصة/خطأ) يتحول تلقائيًا.
+# Gemini أولًا لأنه الوحيد اللي بيستوعب حجم برومبت الوكيل + تاريخ المحادثة.
 fallback_providers:
+  - provider: gemini-free
+    model: gemini-3.8-flash
+  - provider: gemini-free
+    model: gemini-3.6-flash
   - provider: groq-free
     model: openai/gpt-oss-120b
 
@@ -39,6 +59,9 @@ fallback_providers:
 # (كتالوج ar مدمج في Hermes؛ أسماء الأوامر نفسها تفضل إنجليزية)
 display:
   language: ar
+  # إخفاء إشعارات التشخيص (تحويل المزود، rate limit، محاولات الضغط) — بتوصل
+  # للمستخدم كضجيج. الأخطاء النهائية وردود البوت نفسها مش بتتأثر.
+  suppress_warning_notifications: true
 
 # برومبت النظام: لغة وأسلوب الردود (يُحقن في الـ system prompt نفسه مع كل رسالة)
 agent:

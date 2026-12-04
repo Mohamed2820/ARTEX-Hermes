@@ -9,7 +9,10 @@ y.preserve_quotes = True
 snip_text = open(snip_path, encoding="utf-8").read().replace("5486c9ead3d11f9fabd50921bc05a67d", account)
 import io
 snip = y.load(io.StringIO(snip_text))
-cfg = y.load(open(cfg_path, encoding="utf-8")) if os.path.exists(cfg_path) else None
+raw = ""
+if os.path.exists(cfg_path):
+    raw = "".join(l for l in open(cfg_path, encoding="utf-8") if l.strip() != "# ARTEX-MERGED")
+cfg = y.load(io.StringIO(raw)) if raw else None
 if cfg is None:
     cfg = {}
 for k, v in snip.items():
