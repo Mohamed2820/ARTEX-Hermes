@@ -1,0 +1,20 @@
+name: artex-keepalive
+# Supabase free tier pauses a project after ~1 week of inactivity. A light read twice a week avoids that. Free.
+on:
+  schedule:
+    - cron: '17 5 * * 1,4'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Light read on hb_state
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL/rest/v1/hb_state?select=key&limit=1")
+          echo "supabase status: $code"
+          [ "$code" = "200" ]

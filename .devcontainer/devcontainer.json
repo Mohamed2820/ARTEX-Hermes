@@ -1,0 +1,9 @@
+{
+  "name": "ARTEX-Hermes",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "bash artex/scripts/codespaces-boot.sh --prepare || true",
+  "secrets": {
+    "SUPABASE_URL": {}, "SUPABASE_SERVICE_ROLE_KEY": {}, "CF_API_TOKEN": {},
+    "GROQ_API_KEY": {}, "TELEGRAM_BOT_TOKEN": {}, "TELEGRAM_ALLOWED_USERS": {}
+  }
+}

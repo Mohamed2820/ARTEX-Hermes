@@ -60,3 +60,12 @@ artex/
 - `SUPABASE_SERVICE_ROLE_KEY` في بيئة التشغيل فقط (Codespaces secrets / .env المحلي).
 - الجداول الجديدة مقفولة RLS؛ الوصول عبر service_role فقط.
 - سكان الأمن (Nmap/ARTEX): localhost أو أهداف محمد فقط لحد قراره.
+
+## اختبار حي (4 ديسمبر 2026) — اتجرب فعلًا
+- Migration 0100 اتنفذت على Supabase (مشروع artex-mobile): جداول hb_state/hb_tasks/hb_checkpoints + hb_claim_task/hb_complete_task + RLS، وكلها اتأكدت بالاستعلام.
+- أدوات البلجن: artex_state_save/load وartex_task_submit/list اشتغلت لايف، وhb_claim_task (lease + attempts) وhb_complete_task اتجرّبوا (status=claimed ثم done).
+- الراوتر: Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) رد 200، وHermes نفسه (`hermes chat -q`) رد من نفس المزود.
+- `hermes fallback check --live`: Groq رجّع 401 لأن مفتاح Groq غير موجود. **غير مؤكد** لحد ما يتضاف مفتاح صالح.
+- Codespaces: الأسرار (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CF_API_TOKEN) اتضافت، وscripts/codespaces-boot.sh و.devcontainer جاهزين لكن **التشغيل جوه Codespace لسه غير مجرَّب**.
+- keep-alive: workflow `artex-keepalive` (مرتين أسبوعيًا) يمنع إيقاف Supabase المجاني بعد أسبوع خمول.
+- لسه ناقص: توكن BotFather وTELEGRAM_ALLOWED_USERS، ومفتاح Groq.
