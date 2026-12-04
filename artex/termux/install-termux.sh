@@ -46,9 +46,9 @@ keys() {
   [ -f "$HH/.env" ] || { echo "STOP: run the full install first (no ~/.hermes/.env)"; exit 1; }
   echo "Enter a new value, or press Enter to keep the current one (nothing is echoed)."
   local v
-  v=$(ask GEMINI_API_KEY '(Gemini free tier, Enter to keep)'); [ -n "$v" ] && set_env_line GEMINI_API_KEY "$v"
-  v=$(ask GROQ_API_KEY '(Groq, Enter to keep)');             [ -n "$v" ] && set_env_line GROQ_API_KEY "$v"
-  v=$(ask CF_API_TOKEN '(Cloudflare, Enter to keep)');       [ -n "$v" ] && set_env_line CF_API_TOKEN "$v"
+  v=$(ask OPENROUTER_API_KEY '(OpenRouter free models, Enter to keep)'); [ -n "$v" ] && set_env_line OPENROUTER_API_KEY "$v"
+  v=$(ask GROQ_API_KEY '(Groq, Enter to keep)');                          [ -n "$v" ] && set_env_line GROQ_API_KEY "$v"
+  v=$(ask CF_API_TOKEN '(Cloudflare, Enter to keep)');                    [ -n "$v" ] && set_env_line CF_API_TOKEN "$v"
   ensure_home_channel
   stop >/dev/null 2>&1 || true; start
   echo "keys updated; bot restarted"
@@ -91,7 +91,7 @@ update() {
   ensure_telegram_sdk
   stop >/dev/null 2>&1; start
   echo "updated to $(git -C "$REPO_DIR" rev-parse --short=8 HEAD); language: ar, persona installed"
-  grep -q '^GEMINI_API_KEY=' "$HH/.env" && echo "fallback: Gemini -> Groq" || echo "fallback: Groq only (add a free Gemini key: bash $0 keys)"
+  grep -q '^OPENROUTER_API_KEY=' "$HH/.env" && echo "fallback: OpenRouter free -> Groq" || echo "fallback: Groq only (add a free OpenRouter key: bash $0 keys)"
 }
 case "${1:-install}" in start) start; exit;; stop) stop; exit;; status) status; exit;; logs) logs; exit;; update) update; exit;; keys) keys; exit;; esac
 
@@ -137,7 +137,7 @@ umask 077
   echo "SUPABASE_SERVICE_ROLE_KEY=$(ask SUPABASE_SERVICE_ROLE_KEY '')"
   echo "CF_API_TOKEN=$(ask CF_API_TOKEN '(Cloudflare Workers AI)')"
   g=$(ask GROQ_API_KEY '(optional, Enter to skip)'); [ -n "$g" ] && echo "GROQ_API_KEY=$g"
-  m=$(ask GEMINI_API_KEY '(optional free tier, Enter to skip)'); [ -n "$m" ] && echo "GEMINI_API_KEY=$m"
+  m=$(ask OPENROUTER_API_KEY '(optional free models, Enter to skip)'); [ -n "$m" ] && echo "OPENROUTER_API_KEY=$m"
   echo "TELEGRAM_BOT_TOKEN=$(ask TELEGRAM_BOT_TOKEN '(@artex_hermes_mohamed_bot)')"
   tu=$(ask TELEGRAM_ALLOWED_USERS '(your numeric Telegram id)')
   echo "TELEGRAM_ALLOWED_USERS=$tu"

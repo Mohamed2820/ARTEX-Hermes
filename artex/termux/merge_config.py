@@ -15,6 +15,13 @@ if os.path.exists(cfg_path):
 cfg = y.load(io.StringIO(raw)) if raw else None
 if cfg is None:
     cfg = {}
+# ``prune:`` removes entries a previous snippet added and this one no longer wants
+# (merge only adds/overrides, so a dropped provider would otherwise live on forever).
+prune = snip.pop("prune", None) or {}
+if isinstance(prune, dict):
+    for key in prune.get("providers") or []:
+        if isinstance(cfg.get("providers"), dict):
+            cfg["providers"].pop(key, None)
 for k, v in snip.items():
     if isinstance(v, dict) and isinstance(cfg.get(k), dict):
         cfg[k].update(v)

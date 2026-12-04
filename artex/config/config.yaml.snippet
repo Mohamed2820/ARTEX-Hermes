@@ -2,9 +2,14 @@
 # ARTEX-Hermes — مقتطف يُدمج في ~/.hermes/config.yaml
 # المخ: موديلات مجانية فقط، بدون كارت وبدون فاتورة.
 #   أساسي: Cloudflare Workers AI (10K neurons/يوم)
-#   احتياطي 1: Google Gemini free tier (سياق 1M — يستقبل الطلبات الكبيرة)
+#   احتياطي 1: OpenRouter free models (سياق 1M، 50 طلب/يوم، بدون كارت)
 #   احتياطي 2: Groq free (سقف 8K توكن للطلب الواحد — آخر حل فقط)
 # ============================================================
+
+# مزودين اتشالوا من المقتطف ده — لازم يتمسحوا من config.yaml القديم
+prune:
+  providers:
+    - gemini-free
 
 providers:
   # Cloudflare Workers AI — نفس المزود المجرّب في ARTEX-Mobile (ريمو)
@@ -12,19 +17,28 @@ providers:
     api: https://api.cloudflare.com/client/v4/accounts/5486c9ead3d11f9fabd50921bc05a67d/ai/v1
     key_env: CF_API_TOKEN
     discover_models: false
+    # تكلفة النيورون من صفحة أسعار Cloudflare (لكل مليون توكن: دخل/خرج):
+    #   70B fp8-fast   26,668 / 204,805   → ~37 رسالة/يوم من حصة الـ10K
+    #   qwen3-30b-a3b   4,625 /  30,475   → ~225 رسالة/يوم (أرخص ~6x)
+    #   8b fp8-fast     4,119 /  34,868   → أرخص وأضعف في العربية
+    # الأساسي 70B للجودة؛ الباقي موجودين لو حبينا نوسّع الحصة اليومية بسطر واحد.
     models:
       - "@cf/meta/llama-3.3-70b-instruct-fp8-fast"   # المجرّب فعلاً في ريمو
       - "@cf/meta/llama-3.2-11b-vision-instruct"     # رؤية (صور) — مجرّب في ريمو
+      - "@cf/qwen/qwen3-30b-a3b-fp8"
+      - "@cf/zai-org/glm-4.7-flash"
+      - "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
 
-  # Google AI Studio (Gemini) — طبقة مجانية بدون كارت، سياق ~1M توكن.
-  # نفس واجهة OpenAI المتوافقة، فبياخد نفس مسار الكود المجرّب.
-  gemini-free:
-    api: https://generativelanguage.googleapis.com/v1beta/openai
-    key_env: GEMINI_API_KEY
+  # OpenRouter — موديلات :free بس (سعرها صفر، سياق 1M، وبتدعم tool calling).
+  # الطبقة المجانية: 20 طلب/دقيقة و50 طلب/يوم من غير أي كارت.
+  # المفتاح من openrouter.ai (تسجيل مجاني) — اختياري، ولو مش موجود Hermes بيتخطاه.
+  openrouter-free:
+    api: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_API_KEY
     discover_models: false
     models:
-      - gemini-3.8-flash   # أحدث Flash في الطبقة المجانية
-      - gemini-3.6-flash   # بديل لو الأول مش متاح للمفتاح
+      - nvidia/nemotron-3-ultra-550b-a55b:free   # 550B MoE، سياق 1M
+      - nvidia/nemotron-3.5-lightning:free       # سياق 1M، مسرّع للوكلاء
 
   # Groq — الطبقة المجانية، آخر حل. سقفها 8K توكن لكل طلب (TPM) فالطلب الكبير
   # بيترفض 413 مهما انتظرت؛ context_length هنا بيخلي Hermes يقلّم السياق على
@@ -43,12 +57,13 @@ model:
     model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 # سلسلة الاحتياط: لو Cloudflare وقف (حصة/خطأ) يتحول تلقائيًا.
-# Gemini أولًا لأنه الوحيد اللي بيستوعب حجم برومبت الوكيل + تاريخ المحادثة.
+# OpenRouter أولًا: سياق 1M فبيستوعب برومبت الوكيل + تاريخ المحادثة من غير "too large".
+# اللي مفتاحه مش متسجل بيتم تخطيه تلقائيًا، فالترتيب مش بيقف على مزود ناقص.
 fallback_providers:
-  - provider: gemini-free
-    model: gemini-3.8-flash
-  - provider: gemini-free
-    model: gemini-3.6-flash
+  - provider: openrouter-free
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
+  - provider: openrouter-free
+    model: nvidia/nemotron-3.5-lightning:free
   - provider: groq-free
     model: openai/gpt-oss-120b
 
