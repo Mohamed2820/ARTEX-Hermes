@@ -15,5 +15,5 @@
       "version": "latest"
     }
   },
-  "postStartCommand": "nohup bash artex/scripts/codespaces-boot.sh > /tmp/artex-boot.log 2>&1 &"
+  "postStartCommand": "nohup bash artex/scripts/codespaces-boot.sh --prepare > /tmp/artex-boot.log 2>&1 &"
 }
