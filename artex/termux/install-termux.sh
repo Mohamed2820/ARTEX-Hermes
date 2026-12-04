@@ -13,13 +13,19 @@ FPR="C572B5FDD1A29CCFA9A912B6840B0848E139156D"
 CF_ACCOUNT_ID="5486c9ead3d11f9fabd50921bc05a67d"   # not a secret
 
 ensure_telegram_sdk() {
-  # The gateway's lazy installer pulls pillow-heif (hermes-agent dep), which has no Termux
-  # wheel and fails to build, aborting everything. python-telegram-bot itself is pure-python.
-  local TPY="$PREFIX/lib/hermes-agent/venv/bin/python"; [ -x "$TPY" ] || TPY="$(command -v python3)"
+  # The gateway's lazy installer rebuilds pillow-heif from source (no Termux wheel) and dies,
+  # and the bundled python's ensurepip is prefix-mangled. The .deb ships its own uv binary and
+  # prebuilt native wheels, so install python-telegram-bot (pure-python) with that uv instead.
+  local HL="$PREFIX/lib/hermes-agent"
+  local TPY="$HL/venv/bin/python"; [ -x "$TPY" ] || TPY="$(command -v python3)"
   "$TPY" -c "import telegram" 2>/dev/null && { echo "python-telegram-bot already installed"; return; }
   echo "installing python-telegram-bot (pure-python wheels only)..."
-  "$TPY" -m pip --version >/dev/null 2>&1 || "$TPY" -m ensurepip --upgrade
-  "$TPY" -m pip install -q python-telegram-bot
+  local UV="$HL/tools/uv/data/data/com.termux/files/usr/bin/uv"
+  if [ -x "$UV" ]; then
+    "$UV" pip install --python "$TPY" --only-binary :all: -q python-telegram-bot
+  else
+    "$TPY" -m pip install -q --only-binary :all: python-telegram-bot
+  fi
   "$TPY" -c "import telegram; print('python-telegram-bot OK', telegram.__version__)"
 }
 
