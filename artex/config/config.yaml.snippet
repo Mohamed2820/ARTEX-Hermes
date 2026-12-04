@@ -42,6 +42,28 @@ display:
 
 # برومبت النظام: لغة وأسلوب الردود (يُحقن في الـ system prompt نفسه مع كل رسالة)
 agent:
+  # تقليص البرومبت عشان (١) يدخل في سقف Groq المجاني (8K توكن للطلب الواحد)
+  # و(٢) يوفّر من حصة Cloudflare اليومية (10K neurons). الأدوات المقفولة هنا
+  # ملهاش لازمة على الموبايل؛ الباقي: web, memory, todo, clarify + أدوات ARTEX.
+  disabled_toolsets:
+    - browser
+    - skills
+    - terminal
+    - file
+    - code_execution
+    - delegation
+    - computer_use
+    - vision
+    - image_gen
+    - video
+    - video_gen
+    - tts
+    - connections
+    - session_search
+    - cronjob
+    - discord
+    - discord_admin
+    - kanban
   system_prompt: |
     قواعد إلزامية للغة والأسلوب مع محمد:
     - رد دائمًا بالعربية، عامية مصرية دافية وطبيعية زي رسايل واتساب بين صحاب. نادِه "يا حمو" بشكل طبيعي عندما يناسب. لو كتب بلغة أخرى رد بنفس لغته.
