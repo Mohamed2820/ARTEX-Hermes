@@ -18,9 +18,22 @@ fi
 mkdir -p ~/.hermes/plugins/artex-bridge
 cp -r artex/plugin/* ~/.hermes/plugins/artex-bridge/
 
-# config: written once from the snippet (account id substituted); user edits are kept
-if [ ! -f ~/.hermes/config.yaml ]; then
-  sed "s/5486c9ead3d11f9fabd50921bc05a67d/${CF_ACCOUNT_ID}/g" artex/config/config.yaml.snippet > ~/.hermes/config.yaml
+# config: the Hermes installer seeds a full config.yaml, so merge the ARTEX snippet into it (once)
+if ! grep -q "ARTEX-MERGED" ~/.hermes/config.yaml 2>/dev/null; then
+  PY="$(ls ~/.hermes/hermes-agent/venv/bin/python 2>/dev/null || command -v python3)"
+  sed "s/5486c9ead3d11f9fabd50921bc05a67d/${CF_ACCOUNT_ID}/g" artex/config/config.yaml.snippet > /tmp/artex-snippet.yaml
+  "$PY" - <<'PYEOF'
+import os, yaml
+home = os.path.expanduser("~/.hermes/config.yaml")
+cfg = yaml.safe_load(open(home)) if os.path.exists(home) else {}
+cfg = cfg or {}
+snip = yaml.safe_load(open("/tmp/artex-snippet.yaml"))
+for k, v in snip.items():
+    cfg[k] = {**cfg.get(k, {}), **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict) else v
+with open(home, "w") as f:
+    f.write("# ARTEX-MERGED\n")
+    yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
+PYEOF
 fi
 
 # .env is rebuilt every boot from the environment (never committed)
